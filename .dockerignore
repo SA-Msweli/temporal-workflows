@@ -1,0 +1,26 @@
+# Docker ignore file for Windows
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.env
+.venv
+env/
+venv/
+.git/
+.gitignore
+*.md
+!README.md
+.pytest_cache/
+.coverage
+.nyc_output
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+*.swp
+*.swo
+*~

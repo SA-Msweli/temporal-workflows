@@ -1,0 +1,113 @@
+version: "3.8"
+
+services:
+  # Temporal Server
+  temporal:
+    image: temporalio/auto-setup:1.22.0
+    ports:
+      - "7233:7233"
+    environment:
+      - DB=postgresql
+      - DB_PORT=5432
+      - POSTGRES_USER=temporal
+      - POSTGRES_PWD=temporal
+      - POSTGRES_SEEDS=postgresql
+      - DYNAMIC_CONFIG_FILE_PATH=config/dynamicconfig/development-sql.yaml
+    depends_on:
+      - postgresql
+    volumes:
+      - ./dynamicconfig:/etc/temporal/config/dynamicconfig
+    networks:
+      - temporal-network
+
+  # Temporal Web UI
+  temporal-web:
+    image: temporalio/ui:2.21.3
+    ports:
+      - "8233:8080"
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+    depends_on:
+      - temporal
+    networks:
+      - temporal-network
+
+  # PostgreSQL for Temporal
+  postgresql:
+    image: postgres:13
+    environment:
+      POSTGRES_PASSWORD: temporal
+      POSTGRES_USER: temporal
+      POSTGRES_DB: temporal
+    volumes:
+      - temporal_postgres_data:/var/lib/postgresql/data
+    networks:
+      - temporal-network
+
+  # System 1 API (Order Management)
+  system1-api:
+    build: .
+    command: uvicorn src.system1_api:app --host 0.0.0.0 --port 8001
+    ports:
+      - "8001:8001"
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - SYSTEM2_API_URL=http://system2-api:8002
+      - PYTHONPATH=/app
+    depends_on:
+      - temporal
+    networks:
+      - temporal-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # System 2 API (Inventory Management)
+  system2-api:
+    build: .
+    command: uvicorn src.system2_api:app --host 0.0.0.0 --port 8002
+    ports:
+      - "8002:8002"
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - SYSTEM1_API_URL=http://system1-api:8001
+      - PYTHONPATH=/app
+    depends_on:
+      - temporal
+    networks:
+      - temporal-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Temporal Worker
+  worker:
+    build: .
+    command: python src/worker.py
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - SYSTEM1_API_URL=http://system1-api:8001
+      - SYSTEM2_API_URL=http://system2-api:8002
+      - PYTHONPATH=/app
+    depends_on:
+      - temporal
+      - system1-api
+      - system2-api
+    networks:
+      - temporal-network
+    restart: unless-stopped
+
+volumes:
+  temporal_postgres_data:
+
+networks:
+  temporal-network:
+    driver: bridge

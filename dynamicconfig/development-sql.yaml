@@ -1,0 +1,16 @@
+# Dynamic config for Temporal development environment
+frontend.enableClientVersionCheck:
+  - value: false
+    constraints: {}
+
+history.enableReadFromSecondaryVisibility:
+  - value: true
+    constraints: {}
+
+system.enableEagerWorkflowStart:
+  - value: true
+    constraints: {}
+
+worker.enableLoggingInReplay:
+  - value: true
+    constraints: {}
